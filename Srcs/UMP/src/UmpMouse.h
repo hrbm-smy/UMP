@@ -48,7 +48,7 @@ SOFTWARE.
 /**
  * リポート履歴 最大容量
  */
-#define UMPMOUSE_REPORTHIST_CAP (32)
+#define UMPMOUSE_REPORTHIST_CAP (24)
 
 /* --------------------------------------------------------------------------
  *  P U B L I C   I N T E R F A C E S

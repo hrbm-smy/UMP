@@ -68,6 +68,15 @@ extern "C"
          */
         int16_t ButtonSize;
         /**
+         * ベンダ定義ボタンデータ位置インデックス
+         * 負 = 不明
+         */
+        int16_t VendorButtonIndex;
+        /**
+         * ベンダ定義ボタンデータサイズ
+         */
+        int16_t VendorButtonSize;
+        /**
          * Xデータ位置インデックス
          * 負 = 不明
          */

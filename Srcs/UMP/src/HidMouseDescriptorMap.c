@@ -58,6 +58,7 @@ void HidMouseDescriptorMap_Init(
         memset(ctxt, 0, sizeof(HidMouseDescriptorMap));
         ctxt->ReportId = 0;
         ctxt->ButtonIndex = -1;
+        ctxt->VendorButtonIndex = -1;
         ctxt->XIndex = -1;
         ctxt->YIndex = -1;
         ctxt->VWheelIndex = -1;
@@ -159,6 +160,18 @@ void HidMouseDescriptorMap_Parse(
                     {
                         ctxt->ButtonIndex = (int16_t)(bit_offset / 8);
                         ctxt->ButtonSize = report_size * report_count;
+                    }
+                }
+                else if ((usage_page == 0xFF00) &&
+                         (report_size == 1) &&
+                         (report_count > 0) &&
+                         (report_count <= 8))
+                {
+                    // Vendor-defined button-like bits
+                    if (ctxt->VendorButtonIndex < 0)
+                    {
+                        ctxt->VendorButtonIndex = (int16_t)(bit_offset / 8);
+                        ctxt->VendorButtonSize = report_size * report_count;
                     }
                 }
                 else if ((usage_page == 0x01) ||
@@ -301,6 +314,26 @@ uint32_t HidMouseDescriptorMap_Buttons(
         result = get_value(
             ctxt->ButtonIndex, ctxt->ButtonSize,
             report, len);
+
+        // Vendor-defined button bits are appended behind standard button bits.
+        // Example: 3 standard buttons + 2 vendor buttons => vendor starts at bit3.
+        if ((ctxt->VendorButtonIndex >= 0) &&
+            (ctxt->VendorButtonSize > 0))
+        {
+            uint32_t vendor = get_value(
+                ctxt->VendorButtonIndex, ctxt->VendorButtonSize,
+                report, len);
+
+            int32_t shift = ctxt->ButtonSize;
+            if (shift < 0)
+            {
+                shift = 0;
+            }
+            if ((shift >= 0) && (shift < 32))
+            {
+                result |= (vendor << shift);
+            }
+        }
     }
 
     return result;
