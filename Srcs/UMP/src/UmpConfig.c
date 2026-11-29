@@ -47,7 +47,7 @@ static const UmpConfig _defaultConfig = {
 
     .TrackScrollEnterAssigns = 0x08,
     .TrackScrollExitAssigns = 0xff,
-    .TrackScrollThreshold = 20,
+    .TrackScrollThreshold = 10,
     .HSchmittPercentage = 70, // 水平方向には少し入りづらく、
     .VSchmittPercentage = 50, // 垂直方向には少し入りやすい
 };
