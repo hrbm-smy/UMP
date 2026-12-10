@@ -36,18 +36,18 @@ SOFTWARE.
  */
 
 static const UmpConfig _defaultConfig = {
-    .MainButtonAssigns = 0x01,
-    .SubButtonAssigns = 0x02,
+    .MainButtonAssigns = 0x19,
+    .SubButtonAssigns = 0x80,
     .MiddleButtonAssigns = 0x04,
     .X1ButtonAssigns = 0x00,
-    .X2ButtonAssigns = 0x10,
-    .Fn1ButtonAssigns = 0x20,
-    .Fn2ButtonAssigns = 0x40,
-    .Fn3ButtonAssigns = 0x80,
+    .X2ButtonAssigns = 0x00,
+    .Fn1ButtonAssigns = 0x00,
+    .Fn2ButtonAssigns = 0x00,
+    .Fn3ButtonAssigns = 0x00,
 
-    .TrackScrollEnterAssigns = 0x08,
+    .TrackScrollEnterAssigns = 0x02,
     .TrackScrollExitAssigns = 0xff,
-    .TrackScrollThreshold = 10,
+    .TrackScrollThreshold = 4,
     .HSchmittPercentage = 70, // 水平方向には少し入りづらく、
     .VSchmittPercentage = 50, // 垂直方向には少し入りやすい
 };
