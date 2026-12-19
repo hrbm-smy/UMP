@@ -54,15 +54,15 @@ extern "C"
 	typedef struct
 	{
 		/**
-		 * 割り込みマスク前の割り込み優先度。
+		 * IntMask_Mask() 呼び出し前の割り込みマスク状態。
 		 */
 		uint32_t Priority;
 	} IntMask;
 
 	/**
 	 *  @brief 割り込みマスク @n
-	 *    指定した優先度以下の割り込みをマスクする。
-	 *  @param priority マスクする優先度。
+	 *    実行中のコアで、指定した優先度レベルに応じて割り込みをマスクする。
+	 *  @param priority 割り込みマスクの優先度レベル。
 	 *  @param ctxt コンテキスト。
 	 *  @return マスク結果。非0:成功。
 	 */
@@ -72,7 +72,7 @@ extern "C"
 
 	/**
 	 *  @brief 割り込みマスク復帰 @n
-	 *    マスク前の優先度に戻す。
+	 *    IntMask_Mask() を呼び出したコアで、保存した割り込みマスク状態を復元する。
 	 *  @param ctxt コンテキスト。
 	 *  @return なし。
 	 */

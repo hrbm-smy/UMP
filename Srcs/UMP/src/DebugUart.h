@@ -6,6 +6,7 @@
  *	@file	DebugUart.h
  *	@brief	Debug UART
  *	@author	H.Someya
+ *	@date	2026/12/19 非同期I/O追加
  *	@date	2026/10/03
  *
  */
@@ -41,7 +42,7 @@ SOFTWARE.
  * Debug UART 有効/無効
  * 1=有効
  */
-// #define DEBUGUART_ENABLED (1)
+#define DEBUGUART_ENABLED (0)
 
 /* --------------------------------------------------------------------------
  *  P U B L I C   I N T E R F A C E S
@@ -78,6 +79,31 @@ extern "C"
 #define DEBUGUART_PUTS(s) DebugUart_Puts(s)
 #else
 #define DEBUGUART_PUTS(s)
+#endif
+
+#if (DEBUGUART_ENABLED == 1)
+    /**
+     *  @brief Debug UART メッセージ送信開始 @n
+     *    メッセージを送信開始する。
+     *    送信バッファ容量を超える部分は切り捨てる。
+     *    送信中は他コアも含めて Puts と併用しないこと。
+     *  @param message 送信するメッセージ。
+     *  @return 非0で受付成功。
+     */
+    int DebugUart_Begin(const char *message);
+
+    /**
+     *  @brief Debug UART メッセージ送信完了判定 @n
+     *    送信完了を判定する。
+     *  @return 初回送信前または最終ビットまで送信済みなら非0。処理中は0。
+     */
+    int DebugUart_HasCompleted(void);
+
+#define DEBUGUART_BEGIN(s) DebugUart_Begin(s)
+#define DEBUGUART_HASCOMPLETED() DebugUart_HasCompleted()
+#else
+#define DEBUGUART_BEGIN(s) (0)
+#define DEBUGUART_HASCOMPLETED() (1)
 #endif
 
 #ifdef __cplusplus

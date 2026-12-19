@@ -3,6 +3,7 @@
  *	@file	Stopwatch.c
  *	@brief	Stopwatch
  *	@author	H.Someya
+ *	@date	2026/12/19 Pico SDK 素敵ｗｗｗｗｗｗｗｗｗｗｗ
  *	@date	2025/05/26
  *
  */
@@ -31,17 +32,12 @@ SOFTWARE.
 */
 #include "Stopwatch.h"
 
-#include "bits.h"
-#include "IntMask.h"
-#include "Ipl.h"
 #include "nullptr.h"
-#include <Arduino.h>
+#include "hardware/timer.h"
 
 /* --------------------------------------------------------------------------
  *  P R I V A T E S
  */
-
-static int64_t m_expandedCounter;
 
 /* --------------------------------------------------------------------------
  *  P U B L I C   I N T E R F A C E S
@@ -53,8 +49,7 @@ static int64_t m_expandedCounter;
  */
 void Stopwatch_Init(void)
 {
-	// コンテキストを初期化
-	m_expandedCounter = 0;
+	// Pico SDK のタイマは初期化済み。
 }
 
 /**
@@ -63,8 +58,7 @@ void Stopwatch_Init(void)
  */
 void Stopwatch_Drive(void)
 {
-	// カウンタをアップデート
-	Stopwatch_Counter();
+	// 64ビットのタイマを直接読むため、定期更新は不要。
 }
 
 /**
@@ -76,33 +70,7 @@ void Stopwatch_Drive(void)
  */
 int64_t Stopwatch_Counter(void)
 {
-	int64_t counter = 0;
-
-	// 割り込み禁止
-	IntMask im;
-	if (IntMask_Mask(IplMax(), &im))
-	{
-		// カウンタ読み取り、拡張ビット部分を更新
-		uint32_t current = micros();
-		uint32_t lastL = BITS3100(m_expandedCounter); // 下位32ビット
-		int64_t lastH = BITS6332(m_expandedCounter);  // 上位32ビット
-		if (current >= lastL)
-		{
-			// 普通に増えている場合はそのまま採用する
-		}
-		else
-		{
-			// 減った場合をラウンドアップとして上位を増やす
-			lastH += 1;
-		}
-		m_expandedCounter = (int64_t)FORM64BITS(lastH, current);
-		counter = m_expandedCounter;
-
-		// 割り込みレベル戻す
-		IntMask_Restore(&im);
-	}
-
-	return counter;
+	return (int64_t)time_us_64();
 }
 
 /**
@@ -112,7 +80,6 @@ int64_t Stopwatch_Counter(void)
  */
 int64_t Stopwatch_Frequency(void)
 {
-	// micros()
 	return 1000000LL;
 }
 

@@ -35,6 +35,7 @@ SOFTWARE.
 
 #include <stdint.h>
 
+#include "RingedLogs.h"
 #include "HidReportDescriptorRing.h"
 #include "HidReportRing.h"
 
@@ -58,6 +59,8 @@ extern "C"
     {
         HidReportDescriptorRing DescRing;
         HidReportRing ReportRing;
+
+        RingedLogs RingedLogs;
     } UmpHost;
 
     /**

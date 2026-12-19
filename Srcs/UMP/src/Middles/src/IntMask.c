@@ -3,6 +3,7 @@
  *	@file	IntMask.c
  *	@brief	Masking interrupt
  *	@author	H.Someya
+ *	@date	2026/12/19 Pico SDK
  *	@date	2023/05/26
  *
  */
@@ -32,9 +33,8 @@ SOFTWARE.
 #include "IntMask.h"
 
 #include "nullptr.h"
-#include "Ipl.h"
 
-#include "cmsis_gcc.h"
+#include "hardware/sync.h"
 
 /* --------------------------------------------------------------------------
  *  P R I V A T E S
@@ -46,8 +46,8 @@ SOFTWARE.
 
 /**
  *  @brief 割り込みマスク @n
- *    指定した優先度以下の割り込みをマスクする。
- *  @param priority マスクする優先度。
+ *    実行中のコアで、マスク可能なすべての割り込みをマスクする。
+ *  @param priority 割り込みマスクの優先度レベル。本実装では無視する。
  *  @param ctxt コンテキスト。
  *  @return マスク結果。非0:成功。
  */
@@ -57,29 +57,12 @@ int IntMask_Mask(
 {
 	int result = 0;
 
+	(void)priority;
+
 	if (ctxt != nullptr)
 	{
-		/*
-		 * いろいろ調べたのだが……
-		 * BASEPRIを使えば、もっとうまくできそうな気はする。
-		 * が、「値が小さいほど優先度が高い」
-		 * とはいえ、「0をBASEPRIにセットすると、BASEPRIによるマスクがOFFになる」
-		 * などなど、 いろいろ再考すべき点が多い。
-		 * Arm® Cortex®-M4 Processor Technical Reference Manual の
-		 * 3.9 Exceptions、
-		 * また、そこから参照されている、
-		 * Arm®v7-M Architecture Reference Manual の
-		 * B1.4.3 The special-purpose mask registers
-		 * などを参照。
-		 */
-		// 現状は最大優先度レベルへの対応のみ
-		// 要するに全マスクのみ
-		if (priority == IplMax())
-		{
-			ctxt->Priority = __get_PRIMASK();
-			__set_PRIMASK(1);
-			result = 1;
-		}
+		ctxt->Priority = save_and_disable_interrupts();
+		result = 1;
 	}
 
 	return result;
@@ -87,7 +70,7 @@ int IntMask_Mask(
 
 /**
  *  @brief 割り込みマスク復帰 @n
- *    マスク前の優先度に戻す。
+ *    IntMask_Mask() を呼び出したコアで、保存した割り込みマスク状態を復元する。
  *  @param ctxt コンテキスト。
  *  @return なし。
  */
@@ -96,8 +79,6 @@ void IntMask_Restore(
 {
 	if (ctxt != nullptr)
 	{
-		__set_PRIMASK(ctxt->Priority);
-		// http://infocenter.arm.com/help/topic/com.arm.doc.dai0321a/BIHBFEIB.html
-		__ISB();
+		restore_interrupts(ctxt->Priority);
 	}
 }

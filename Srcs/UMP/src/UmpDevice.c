@@ -50,6 +50,8 @@ SOFTWARE.
  *  P R I V A T E S
  */
 
+#define UMPDEVICE_DEBUGUART (0)
+
 /**
  * Key作成
  * @param address アドレス
@@ -110,6 +112,8 @@ void UmpDevice_Init(
     {
         memset(ctxt, 0, sizeof(UmpDevice));
 
+        RingedLogs_Init(&ctxt->RingedLogs);
+
         Map_Init(
             UMPDEVICE_MICE_CAP, ctxt->MouseMapElms,
             &ctxt->MouseMap);
@@ -123,6 +127,8 @@ static void UmpDevice_Descriptor(
     const UmpDevice_Drive_In *inputs,
     UmpDevice *ctxt)
 {
+    // RingedLogs_Push(0x02010101, 0x00000000, &ctxt->RingedLogs);
+
     // コンフィグを取りやすくしておこうか
     const UmpConfig *config = inputs->Config;
 
@@ -155,7 +161,6 @@ static void UmpDevice_Descriptor(
             HidMouseDescriptorMap_Parse(
                 descPack.ReportDesc, descPack.DescLength,
                 &mouse->DescMap);
-            DEBUGUART_PUTS("[UMPDEV] Mapped\r\n");
 
             // スクロール方向シュミットトリガを初期化
             SchmittTrigger_Init(
@@ -165,6 +170,8 @@ static void UmpDevice_Descriptor(
                 &mouse->DirectionSchmitt);
         }
     }
+
+    // RingedLogs_Push(0x02010101, 0xffffffff, &ctxt->RingedLogs);
 }
 
 static int ShouldEnterTrackScrollMode(
@@ -294,32 +301,24 @@ static int8_t consume_scroll_steps(
 
 static void UmpDevice_ExtendedReport(
     const HidReportPacket *reportPack,
-    int32_t reportLen,
+    int32_t packetLen,
     UmpMouse *mouse,
     const UmpDevice_Drive_In *inputs,
     UmpDevice *ctxt)
 {
+    RingedLogs_Push(0x02020101, 0x00000000, &ctxt->RingedLogs);
+
     // コンフィグを取りやすくしておこうか
     const UmpConfig *config = inputs->Config;
 
     // ともあれ履歴にPushしなおす
     RingedFrames_Push(
-        reportPack, reportLen,
+        reportPack, packetLen,
         0LL, &mouse->ReportHistRing);
 
     // ボタンデータ取得
     uint32_t button = HidMouseDescriptorMap_Buttons(
-        reportPack->Report, reportLen, &mouse->DescMap);
-#if (DEBUGUART_ENABLED == 1)
-    {
-        char msg[128];
-        sniprintf(
-            msg, sizeof msg,
-            "[UMPDEV] button: 0x%x\r\n",
-            (unsigned int)button);
-        DEBUGUART_PUTS(msg);
-    }
-#endif
+        reportPack->Report, reportPack->ReportLength, &mouse->DescMap);
 
     // ボタンが「押された」「放された」エッジを検知
     uint32_t lastButton = mouse->ButtonState;
@@ -338,17 +337,6 @@ static void UmpDevice_ExtendedReport(
     {
         mouse->Mode = 0;
     }
-
-#if (DEBUGUART_ENABLED == 1)
-    {
-        char msg[128];
-        sniprintf(
-            msg, sizeof msg,
-            "[UMPDEV] Mode: %d\r\n",
-            (int)mouse->Mode);
-        DEBUGUART_PUTS(msg);
-    }
-#endif
 
     if ((mouse->Mode != lastMode) &&
         (mouse->ButtonState != lastButton))
@@ -421,7 +409,7 @@ static void UmpDevice_ExtendedReport(
                 // 垂直スクロール(Y方向)
                 // 今回のY方向を取得
                 int32_t y = HidMouseDescriptorMap_Y(
-                    reportPack->Report, reportLen, &mouse->DescMap);
+                    reportPack->Report, reportPack->ReportLength, &mouse->DescMap);
 
                 // 垂直は方向を逆にする
                 y = -y;
@@ -443,7 +431,7 @@ static void UmpDevice_ExtendedReport(
                 // 水平スクロール(X方向)
                 // 今回のX方向を取得
                 int32_t x = HidMouseDescriptorMap_X(
-                    reportPack->Report, reportLen, &mouse->DescMap);
+                    reportPack->Report, reportPack->ReportLength, &mouse->DescMap);
 
                 // 向きが変わったときのリセットはあったほうがよい気がする、
                 // のだが、なんか使用感がしっくりこない。
@@ -492,25 +480,19 @@ static void UmpDevice_ExtendedReport(
             // とはいえボタンのリマッピングは行う
             report[0] = RemapButtons(button, config);
             report[1] = HidMouseDescriptorMap_X(
-                reportPack->Report, reportLen, &mouse->DescMap);
+                reportPack->Report, reportPack->ReportLength, &mouse->DescMap);
             report[2] = HidMouseDescriptorMap_Y(
-                reportPack->Report, reportLen, &mouse->DescMap);
+                reportPack->Report, reportPack->ReportLength, &mouse->DescMap);
             report[3] = HidMouseDescriptorMap_VWheel(
-                reportPack->Report, reportLen, &mouse->DescMap);
+                reportPack->Report, reportPack->ReportLength, &mouse->DescMap);
             report[4] = HidMouseDescriptorMap_HWheel(
-                reportPack->Report, reportLen, &mouse->DescMap);
+                reportPack->Report, reportPack->ReportLength, &mouse->DescMap);
 
-#if (DEBUGUART_ENABLED == 1)
-            char msg[128];
-            sniprintf(
-                msg, sizeof msg,
-                "[UMPDEV] Normal mode transfer: 0x%x, 0x%x, 0x%x\r\n",
-                report[0], report[1], report[2]);
-            DEBUGUART_PUTS(msg);
-#endif
             tud_hid_report(1, report, sizeof report);
         }
     }
+
+    RingedLogs_Push(0x02020101, 0xffffffff, &ctxt->RingedLogs);
 }
 
 static void UmpDevice_Report(
@@ -519,8 +501,8 @@ static void UmpDevice_Report(
 {
     // レポートをPop
     HidReportPacket reportPack;
-    int32_t reportLen = HidReportRing_Pop(&reportPack, inputs->ReportRing);
-    if (reportLen > 0)
+    int32_t packetLen = HidReportRing_Pop(&reportPack, inputs->ReportRing);
+    if (packetLen > 0)
     {
         // Keyを生成し、対応するマウスマップを取得
         int32_t key = UMPDEVICE_KEY(reportPack.Address, reportPack.Instance);
@@ -546,11 +528,33 @@ static void UmpDevice_Report(
         {
             // 対応づけられた場合、いろいろ工夫が始まる
             UmpDevice_ExtendedReport(
-                &reportPack, reportLen,
+                &reportPack, packetLen,
                 mouse,
                 inputs, ctxt);
         }
     }
+}
+
+static void UmpDevice_ReportLogs(RingedLogs *logs)
+{
+#if (UMPDEVICE_DEBUGUART != 0)
+    if (DEBUGUART_HASCOMPLETED())
+    {
+        uint32_t key = 0;
+        int32_t value = 0;
+        int64_t ts = 0;
+        int poped = RingedLogs_Pop(&key, &value, &ts, logs);
+        if (poped != 0)
+        {
+            char msg[64];
+            snprintf(
+                msg, sizeof(msg),
+                "%08" PRIx32 ",%08" PRIx32 ",%" PRIu32 "\r\n",
+                key, (uint32_t)value, (uint32_t)ts);
+            DEBUGUART_BEGIN(msg);
+        }
+    }
+#endif
 }
 
 /**
@@ -579,5 +583,7 @@ void UmpDevice_Drive(
             // レポートの処理
             UmpDevice_Report(inputs, ctxt);
         }
+
+        UmpDevice_ReportLogs(&ctxt->RingedLogs);
     }
 }

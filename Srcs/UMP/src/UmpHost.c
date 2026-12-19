@@ -31,6 +31,7 @@ SOFTWARE.
 */
 #include "UmpHost.h"
 
+#include <inttypes.h>
 #include <stdio.h>
 #include <stdbool.h> // Needed for pio_usb.h
 
@@ -43,6 +44,8 @@ SOFTWARE.
 /* --------------------------------------------------------------------------
  *  P R I V A T E S
  */
+
+#define UMPHOST_DEBUGUART (0)
 
 /**
  * D+ = GPIO 0, D- = GPIO 1 (自動)
@@ -82,16 +85,6 @@ void tuh_hid_mount_cb(
     }
     else
     {
-#if (DEBUGUART_ENABLED == 1)
-        char msg[128];
-        snprintf(
-            msg, sizeof(msg),
-            "[HID] Mouse without Boot Interface support was mounted: "
-            "Address=0x%x Instance=0x%x\r\n",
-            dev_addr, instance);
-        DEBUGUART_PUTS(msg);
-#endif
-
         // Boot Interface なし: そのまま受信開始
         tuh_hid_receive_report(dev_addr, instance);
     }
@@ -100,16 +93,6 @@ void tuh_hid_mount_cb(
 void tuh_hid_set_protocol_complete_cb(
     uint8_t dev_addr, uint8_t instance, uint8_t protocol)
 {
-#if (DEBUGUART_ENABLED == 1)
-    char msg[128];
-    snprintf(
-        msg, sizeof(msg),
-        "[HID] Boot mouse was mounted: "
-        "Address=0x%x Instance=0x%x Protocol=0x%x\r\n",
-        dev_addr, instance, protocol);
-    DEBUGUART_PUTS(msg);
-#endif
-
     // レポート受信指示
     tuh_hid_receive_report(dev_addr, instance);
 }
@@ -126,6 +109,7 @@ void tuh_hid_report_received_cb(
     uint8_t const *report, uint16_t len)
 {
     UmpHost *ctxt = UmpHost_Instance();
+    RingedLogs_Push(0x01010101, 0x00000000, &ctxt->RingedLogs);
 
     // レポートパケットにセット
     HidReportPacket packet;
@@ -137,6 +121,7 @@ void tuh_hid_report_received_cb(
     // リングバッファに放り込む
     HidReportRing_Push(&packet, packSize, &ctxt->ReportRing);
 
+    RingedLogs_Push(0x01010101, 0xffffffff, &ctxt->RingedLogs);
     // 次のレポート受信指示
     tuh_hid_receive_report(dev_addr, instance);
 }
@@ -172,6 +157,8 @@ void UmpHost_Init(
     {
         memset(ctxt, 0, sizeof(UmpHost));
 
+        RingedLogs_Init(&ctxt->RingedLogs);
+
         HidReportDescriptorRing_Init(&ctxt->DescRing);
         HidReportRing_Init(&ctxt->ReportRing);
 
@@ -181,6 +168,28 @@ void UmpHost_Init(
         tuh_configure(1, TUH_CFGID_RPI_PIO_USB_CONFIGURATION, &pio_cfg);
         tuh_init(1);
     }
+}
+
+static void UmpHost_ReportLogs(RingedLogs *logs)
+{
+#if (UMPHOST_DEBUGUART != 0)
+    if (DEBUGUART_HASCOMPLETED())
+    {
+        uint32_t key = 0;
+        int32_t value = 0;
+        int64_t ts = 0;
+        int poped = RingedLogs_Pop(&key, &value, &ts, logs);
+        if (poped != 0)
+        {
+            char msg[64];
+            snprintf(
+                msg, sizeof(msg),
+                "%08" PRIx32 ",%08" PRIx32 ",%" PRIu32 "\r\n",
+                key, (uint32_t)value, (uint32_t)ts);
+            DEBUGUART_BEGIN(msg);
+        }
+    }
+#endif
 }
 
 /**
@@ -197,5 +206,7 @@ void UmpHost_Drive(
     if (ctxt != NULL)
     {
         tuh_task();
+
+        UmpHost_ReportLogs(&ctxt->RingedLogs);
     }
 }

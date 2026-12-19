@@ -36,6 +36,7 @@ SOFTWARE.
 #include <stdint.h>
 
 #include "Map.h"
+#include "RingedLogs.h"
 #include "HidReportDescriptorRing.h"
 #include "HidReportRing.h"
 #include "UmpMouse.h"
@@ -78,6 +79,7 @@ extern "C"
          */
         UmpMouse Mice[UMPDEVICE_MICE_CAP];
 
+        RingedLogs RingedLogs;
     } UmpDevice;
 
     /**
